@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stage Coach</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+  <div x-data="stageCoach()" class="max-w-2xl mx-auto px-4 py-12">
+
+    <!-- Header -->
+    <div class="text-center mb-10">
+      <div class="flex items-center justify-center gap-4 mb-2">
+        <img src="/img/stagecoach_logo.svg" alt="Stage Coach" class="w-16 h-16" />
+        <h1 class="text-4xl font-bold text-white">StageCoach</h1>
+      </div>
+      <p class="text-gray-400">find your sound</p>
+    </div>
+
+    <!-- Step indicator -->
+    <div class="flex items-center justify-center gap-2 mb-10">
+      <template x-for="(label, i) in stepLabels" :key="i">
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <div
+              class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold transition-colors"
+              :class="step > i + 1 ? 'bg-green-500 text-white' : step === i + 1 ? 'bg-indigo-500 text-white' : 'bg-gray-700 text-gray-400'"
+              x-text="step > i + 1 ? '✓' : i + 1"
+            ></div>
+            <span class="text-sm hidden sm:inline" :class="step === i + 1 ? 'text-white' : 'text-gray-500'" x-text="label"></span>
+          </div>
+          <div x-show="i < stepLabels.length - 1" class="w-8 h-px bg-gray-700 mx-1"></div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Intro blurb -->
+    <p class="text-gray-400 text-sm text-center max-w-xl mx-auto mb-10 leading-relaxed">
+      Love discovering new music live? StageCoach matches your musical tastes from Spotify to a
+      festival lineup and creates a custom Spotify playlist of new artists so you can plan which
+      unfamiliar artists to see live, all in less than one minute.
+    </p>
+
+    <!-- ── Step 1: Festival URL ── -->
+    <div x-show="step === 1" class="space-y-6">
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-xl font-semibold mb-1">Festival Lineup</h2>
+        <p class="text-gray-400 text-sm mb-5">Paste the URL of a festival lineup page and we'll extract the artists.</p>
+
+        <div class="space-y-3">
+          <input
+            type="url"
+            x-model="festivalUrl"
+            placeholder="https://socal.beyondwonderland.com/lineup/"
+            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition-colors"
+            :disabled="loading"
+            @keydown.enter="submitUrl()"
+          />
+          <button
+            @click="submitUrl()"
+            :disabled="loading || !festivalUrl"
+            class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-700 disabled:text-gray-500 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+          >
+            <span x-show="loading" class="spinner"></span>
+            <span x-text="loading ? 'Extracting artists…' : 'Extract Lineup'"></span>
+          </button>
+        </div>
+
+        <div x-show="error" x-transition class="mt-4 bg-red-900/40 border border-red-700 rounded-lg px-4 py-3 text-red-300 text-sm" x-text="error"></div>
+      </div>
+
+      <!-- Artist results -->
+      <div x-show="artists.length > 0" x-transition class="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-800 flex items-center justify-between">
+          <h3 class="font-semibold">Artists Found</h3>
+          <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-full" x-text="artists.length + ' artists'"></span>
+        </div>
+        <ul class="divide-y divide-gray-800 max-h-56 overflow-y-auto">
+          <template x-for="artist in artists" :key="artist">
+            <li class="px-6 py-2.5 text-sm text-gray-300" x-text="artist"></li>
+          </template>
+        </ul>
+        <div class="px-6 py-4 border-t border-gray-800">
+          <button
+            @click="step = 2"
+            class="w-full bg-green-600 hover:bg-green-500 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+          >
+            Continue to Spotify →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Step 2: Connect Spotify ── -->
+    <div x-show="step === 2" class="space-y-6">
+      <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-xl font-semibold mb-2">Connect Spotify</h2>
+        <p class="text-gray-400 text-sm mb-6">We'll use your listening history to score each festival artist by affinity.</p>
+
+        <div x-show="!spotifyConnected" class="text-center">
+          <a
+            href="/api/auth/spotify"
+            class="inline-block bg-green-500 hover:bg-green-400 text-black font-bold py-3 px-8 rounded-full transition-colors"
+          >
+            Connect with Spotify
+          </a>
+        </div>
+
+        <div x-show="spotifyConnected" class="text-center space-y-4">
+          <p class="text-green-400 font-semibold">✓ Spotify connected!</p>
+          <button
+            @click="runAnalysis()"
+            :disabled="loading"
+            class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-700 disabled:text-gray-500 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+          >
+            <span x-show="loading" class="spinner"></span>
+            <span x-text="loading ? 'Analyzing your taste…' : 'Analyze Artists'"></span>
+          </button>
+        </div>
+
+        <div x-show="error" x-transition class="mt-4 bg-red-900/40 border border-red-700 rounded-lg px-4 py-3 text-red-300 text-sm" x-text="error"></div>
+      </div>
+    </div>
+
+    <!-- ── Step 3: Scored Artists ── -->
+    <div x-show="step === 3" class="space-y-6">
+      <div class="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-800 flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Your Festival Picks</h2>
+            <p class="text-gray-400 text-sm mt-0.5">Ranked by how well they match your taste</p>
+          </div>
+          <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-full" x-text="rankedArtists.length + ' artists'"></span>
+        </div>
+        <ul class="divide-y divide-gray-800 max-h-80 overflow-y-auto">
+          <template x-for="(artist, i) in rankedArtists" :key="artist.artist_id + '-' + i">
+            <li class="px-6 py-3 flex items-center gap-4">
+              <span class="text-gray-500 text-xs w-5 text-right shrink-0" x-text="i + 1"></span>
+              <img x-show="artist.image_url" :src="artist.image_url" class="w-10 h-10 rounded-full object-cover shrink-0" />
+              <div class="min-w-0 flex-1">
+                <a :href="artist.spotify_url" target="_blank" class="font-medium hover:text-indigo-300 transition-colors truncate block" x-text="artist.name"></a>
+                <p class="text-xs text-gray-500" x-text="artist.track_uris.length + ' track' + (artist.track_uris.length !== 1 ? 's' : '') + ' queued'"></p>
+              </div>
+              <div class="shrink-0">
+                <span
+                  class="text-xs font-bold px-2 py-0.5 rounded"
+                  :class="artist.score >= 100 ? 'bg-green-900/60 text-green-400' : artist.score >= 40 ? 'bg-indigo-900/60 text-indigo-400' : 'bg-gray-800 text-gray-400'"
+                  x-text="artist.score > 0 ? artist.score + ' pts' : 'new'"
+                ></span>
+              </div>
+            </li>
+          </template>
+        </ul>
+        <div class="px-6 py-4 border-t border-gray-800">
+          <button
+            @click="createPlaylist()"
+            :disabled="loading"
+            class="w-full bg-green-600 hover:bg-green-500 disabled:bg-gray-700 disabled:text-gray-500 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+          >
+            <span x-show="loading" class="spinner"></span>
+            <span x-text="loading ? 'Creating playlist…' : 'Create Spotify Playlist'"></span>
+          </button>
+          <div x-show="error" x-transition class="mt-3 bg-red-900/40 border border-red-700 rounded-lg px-4 py-3 text-red-300 text-sm" x-text="error"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Step 4: Playlist Ready ── -->
+    <div x-show="step === 4" class="space-y-6">
+      <div class="bg-gray-900 rounded-2xl p-8 border border-gray-800 text-center space-y-6">
+        <div class="text-5xl">🎉</div>
+        <div>
+          <h2 class="text-2xl font-bold mb-2">Your Playlist is Ready!</h2>
+          <p class="text-gray-400 text-sm">We curated the top artists from the lineup based on your Spotify taste.</p>
+        </div>
+        <a
+          :href="playlistUrl"
+          target="_blank"
+          class="inline-block bg-green-500 hover:bg-green-400 text-black font-bold py-3 px-8 rounded-full transition-colors"
+        >
+          Open in Spotify →
+        </a>
+        <div>
+          <button
+            @click="reset()"
+            class="text-sm text-gray-500 hover:text-gray-300 transition-colors"
+          >
+            Start over with a different festival
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

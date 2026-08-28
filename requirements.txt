@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+playwright
+beautifulsoup4
+anthropic
+spotipy
+httpx
+redis
+pydantic-settings
+python-dotenv
+pytest
+pytest-asyncio
